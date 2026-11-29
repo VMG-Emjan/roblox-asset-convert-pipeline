@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "asset-manifest",
+  "type": "object",
+  "required": ["schema_version", "job_id", "created_at", "source", "inspection", "conversion", "validation", "review", "roblox"],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "job_id": { "type": "string" },
+    "created_at": { "type": "string" },
+    "source": {
+      "type": "object",
+      "required": ["platform", "original_filename", "sha256", "license_status"],
+      "properties": {
+        "platform": { "type": "string" },
+        "original_filename": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "license_type": { "type": "string" },
+        "license_status": { "type": "string", "enum": ["verified", "missing", "forbidden", "needs_review"] },
+        "license_proof_path": { "type": ["string", "null"] },
+        "attribution_required": { "type": "boolean" },
+        "attribution_text": { "type": ["string", "null"] }
+      }
+    },
+    "inspection": {
+      "type": "object",
+      "required": ["mesh_count", "triangle_count_before", "triangle_count_after"],
+      "properties": {
+        "mesh_count": { "type": "integer" },
+        "triangle_count_before": { "type": "integer" },
+        "triangle_count_after": { "type": "integer" },
+        "material_count": { "type": "integer" },
+        "uv_set_count": { "type": "integer" },
+        "has_rig": { "type": "boolean" },
+        "has_animation": { "type": "boolean" }
+      }
+    },
+    "conversion": {
+      "type": "object",
+      "required": ["profile", "target_format"],
+      "properties": {
+        "profile": { "type": "string" },
+        "target_format": { "type": "string" },
+        "blender_version": { "type": "string" },
+        "output_path": { "type": ["string", "null"] },
+        "glb_path": { "type": ["string", "null"] }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "required": ["passed", "blocking_errors", "warnings"],
+      "properties": {
+        "passed": { "type": "boolean" },
+        "blocking_errors": { "type": "array", "items": { "type": "string" } },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": ["manual_review_required", "user_approved"],
+      "properties": {
+        "manual_review_required": { "type": "boolean" },
+        "user_approved": { "type": "boolean" },
+        "approved_at": { "type": ["string", "null"] }
+      }
+    },
+    "roblox": {
+      "type": "object",
+      "required": ["publish_allowed"],
+      "properties": {
+        "publish_allowed": { "type": "boolean" },
+        "asset_id": { "type": ["string", "null"] },
+        "operation_id": { "type": ["string", "null"] },
+        "moderation_state": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

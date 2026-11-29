@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Roblox Uygunluk — __JOB_ID__</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+    background: #12141a; color: #e7e9ee; }
+  header { padding: 14px 20px; background: #1b1e27; border-bottom: 1px solid #2a2e3a;
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .sub { color: #8b90a0; font-size: 13px; }
+  .verdict { margin-left: auto; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+  .verdict.ok { background: #133a24; color: #4ade80; }
+  .verdict.warn { background: #3a3313; color: #facc15; }
+  .verdict.bad { background: #3a1717; color: #f87171; }
+  main { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0; height: calc(100vh - 55px); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } #stage { height: 55vh; } }
+  #stage { position: relative; background: #0d0f14; }
+  #canvas-wrap { width: 100%; height: 100%; }
+  #stage .hint { position: absolute; bottom: 10px; left: 12px; color: #6b7080; font-size: 12px; }
+  .panel { padding: 18px 20px; overflow-y: auto; border-left: 1px solid #2a2e3a; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #8b90a0;
+    margin: 20px 0 10px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+    background: #1b1e27; margin-bottom: 6px; }
+  .row .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+  .dot.pass { background: #4ade80; } .dot.warn { background: #facc15; } .dot.fail { background: #f87171; }
+  .row .label { flex: 1; font-size: 14px; }
+  .row .val { color: #b8bdca; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .thumbs figure { margin: 0; }
+  .thumbs img { width: 100%; border-radius: 8px; background: #0d0f14; display: block; }
+  .thumbs figcaption { font-size: 11px; color: #6b7080; text-align: center; margin-top: 3px; }
+  code { background: #0d0f14; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .note { font-size: 12px; color: #6b7080; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Roblox Uygunluk Görüntüleyici</h1>
+  <span class="sub" id="fname"></span>
+  <span class="verdict" id="verdict">…</span>
+</header>
+<main>
+  <section id="stage">
+    <div id="canvas-wrap"></div>
+    <div class="hint">Sürükle: döndür · Tekerlek: yakınlaş · GLB önizleme (Roblox FBX ile aynı geometri)</div>
+  </section>
+  <section class="panel">
+    <h2>Roblox Spec Kontrolü</h2>
+    <div id="checks"></div>
+    <h2>4 Yön Render</h2>
+    <div class="thumbs" id="thumbs"></div>
+    <h2>Uyarılar</h2>
+    <div id="warnings"></div>
+    <p class="note">Bu sayfa yalnız QA içindir. Gerçek Roblox upload'u ayrı, onaylı workflow ile yapılır.</p>
+  </section>
+</main>
+
+<script src="/static/vendor/three.min.js"></script>
+<script src="/static/vendor/GLTFLoader.js"></script>
+<script src="/static/vendor/OrbitControls.js"></script>
+<script>
+const JOB_ID = "__JOB_ID__";
+const DATA = __JOB_DATA__;
+
+function row(status, label, val) {
+  return `<div class="row"><span class="dot ${status}"></span>
+    <span class="label">${label}</span><span class="val">${val ?? ""}</span></div>`;
+}
+
+function buildChecks() {
+  const m = DATA.manifest, v = DATA.validation, cfg = DATA.config;
+  const el = document.getElementById("checks");
+  if (!m || !v) { el.innerHTML = row("warn", "Henüz işlenmedi", DATA.status); setVerdict("warn", DATA.status); return; }
+  const blocking = v.blocking_errors || [];
+  const insp = m.inspection || {};
+  const has = (frag) => blocking.some(b => b.includes(frag));
+  const rows = [];
+
+  rows.push(row(has("triangle_limit") ? "fail" : "pass",
+    `Üçgen (mesh başına ≤ ${cfg.max_triangles})`, insp.triangle_count_after));
+  rows.push(row(has("output_exceeds") ? "fail" : "pass",
+    `Dosya boyutu ≤ ${cfg.roblox_max_file_mb} MB`, ""));
+  rows.push(row(has("no_mesh") ? "fail" : "pass", "Mesh mevcut", insp.mesh_count));
+  rows.push(row(has("output_missing") ? "fail" : "pass", "FBX + GLB çıktı üretildi", ""));
+  rows.push(row(insp.has_rig ? "warn" : "pass", "Rig yok (MVP)", insp.has_rig ? "var" : "yok"));
+  rows.push(row(insp.has_animation ? "warn" : "pass", "Animasyon yok (MVP)", insp.has_animation ? "var" : "yok"));
+  rows.push(row((insp.uv_set_count || 0) > 1 ? "warn" : "pass", "Tek UV seti", insp.uv_set_count));
+  rows.push(row("pass", "Materyal slotu", insp.material_count));
+  const lic = (m.source || {}).license_status;
+  rows.push(row(lic === "verified" ? "pass" : (lic === "forbidden" ? "fail" : "warn"),
+    "Lisans doğrulandı", lic));
+  el.innerHTML = rows.join("");
+
+  if (blocking.length > 0) setVerdict("bad", `${blocking.length} bloklayıcı hata`);
+  else if ((v.warnings || []).length > 0) setVerdict("warn", "Uyarılarla uygun");
+  else setVerdict("ok", "Roblox'a uygun");
+}
+
+function setVerdict(cls, text) {
+  const e = document.getElementById("verdict");
+  e.className = "verdict " + (cls === "ok" ? "ok" : cls === "bad" ? "bad" : "warn");
+  e.textContent = text;
+}
+
+function buildWarnings() {
+  const v = DATA.validation;
+  const el = document.getElementById("warnings");
+  const ws = (v && v.warnings) || [];
+  el.innerHTML = ws.length ? ws.map(w => row("warn", w, "")).join("") : row("pass", "Uyarı yok", "");
+}
+
+function buildThumbs() {
+  const el = document.getElementById("thumbs");
+  el.innerHTML = ["front", "right", "back", "left"].map(view =>
+    `<figure><img loading="lazy" src="/v1/jobs/${JOB_ID}/preview/${view}"
+       onerror="this.style.opacity=.2"/><figcaption>${view}</figcaption></figure>`).join("");
+}
+
+function init3D() {
+  const wrap = document.getElementById("canvas-wrap");
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0d0f14);
+  const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.01, 5000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  wrap.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.1));
+  const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(3, 5, 4); scene.add(key);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  new THREE.GLTFLoader().load(`/v1/jobs/${JOB_ID}/model.glb`, (gltf) => {
+    const obj = gltf.scene;
+    scene.add(obj);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(size.x, size.y, size.z) || 1;
+    controls.target.copy(center);
+    camera.position.copy(center).add(new THREE.Vector3(radius * 1.6, radius * 1.2, radius * 1.6));
+    camera.near = radius / 100; camera.far = radius * 100; camera.updateProjectionMatrix();
+  }, undefined, (err) => {
+    wrap.insertAdjacentHTML("beforeend",
+      '<div class="hint" style="top:12px;bottom:auto;color:#f87171">GLB yüklenemedi (henüz hazır değil)</div>');
+  });
+
+  addEventListener("resize", () => {
+    camera.aspect = wrap.clientWidth / wrap.clientHeight; camera.updateProjectionMatrix();
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  });
+  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+}
+
+document.getElementById("fname").textContent = DATA.original_filename || "";
+buildChecks(); buildWarnings(); buildThumbs(); init3D();
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+services:
+  runner:
+    build: ./runner
+    image: roblox-asset-runner:latest
+    container_name: roblox-asset-runner
+    environment:
+      - DATA_ROOT=/data
+      - BLENDER_BIN=/opt/blender/blender
+      - RUNNER_TOKEN=${RUNNER_TOKEN}
+      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-200}
+      - MAX_CONCURRENT_JOBS=${MAX_CONCURRENT_JOBS:-1}
+      - ROBLOX_API_KEY=${ROBLOX_API_KEY}
+      - ROBLOX_CREATOR_ID=${ROBLOX_CREATOR_ID}
+      - ROBLOX_CREATOR_TYPE=${ROBLOX_CREATOR_TYPE:-User}
+      - ROBLOX_PROXY_URL=${ROBLOX_PROXY_URL:-}
+      - JOB_TIMEOUT_SEC=${JOB_TIMEOUT_SEC:-600}
+      - MAX_TRIANGLES=${MAX_TRIANGLES:-20000}
+      - DEFAULT_TEXTURE_SIZE=${DEFAULT_TEXTURE_SIZE:-1024}
+      - ROBLOX_MAX_FILE_MB=20
+    volumes:
+      - ./shared-data:/data
+    ports:
+      # localhost-only publish for host testing; n8n reaches runner via n8n-net DNS
+      - "127.0.0.1:8000:8000"
+    networks:
+      - n8n-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+networks:
+  # n8n already runs on this external bridge; runner joins it so
+  # n8n can call http://roblox-asset-runner:8000 without host.docker.internal
+  n8n-net:
+    external: true

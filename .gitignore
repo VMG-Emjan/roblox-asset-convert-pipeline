@@ -1,0 +1,10 @@
+.env
+shared-data/inbox/*
+shared-data/jobs/*
+shared-data/quarantine/*
+shared-data/approved/*
+!shared-data/**/.gitkeep
+__pycache__/
+*.pyc
+.pytest_cache/
+runner/static/vendor/

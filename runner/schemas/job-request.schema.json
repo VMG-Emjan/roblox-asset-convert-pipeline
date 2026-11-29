@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "job-request",
+  "type": "object",
+  "properties": {
+    "source_path": { "type": ["string", "null"] },
+    "asset_name": { "type": "string" },
+    "source_platform": { "type": "string", "enum": ["meshy", "unity", "unreal_fab", "other"] },
+    "license": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "proof_path": { "type": ["string", "null"] },
+        "attribution_required": { "type": "boolean" },
+        "attribution_text": { "type": ["string", "null"] },
+        "status": { "type": "string", "enum": ["verified", "missing", "forbidden", "needs_review"] }
+      }
+    },
+    "profile": { "type": "string", "enum": ["roblox_static_prop"] },
+    "requested_output": { "type": "string", "enum": ["fbx", "glb"] },
+    "publish_after_approval": { "type": "boolean" }
+  }
+}

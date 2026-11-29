@@ -1,0 +1,19 @@
+{
+  "name": "Roblox Asset — A: Convert & Review",
+  "nodes": [
+    {"id":"form1","name":"Asset Formu","type":"n8n-nodes-base.formTrigger","typeVersion":2.2,"position":[0,300],"parameters":{"formTitle":"Roblox Asset Dönüştür","formDescription":"Önce dosyayı shared-data/inbox içine koy, sonra dosya adını gir.","formFields":{"values":[{"fieldLabel":"source_filename","fieldType":"text","requiredField":true,"placeholder":"small_prop.glb"},{"fieldLabel":"asset_name","fieldType":"text","requiredField":true,"placeholder":"wooden_chair"},{"fieldLabel":"source_platform","fieldType":"dropdown","requiredField":true,"fieldOptions":{"values":[{"option":"meshy"},{"option":"unity"},{"option":"unreal_fab"},{"option":"other"}]}},{"fieldLabel":"license_status","fieldType":"dropdown","requiredField":true,"fieldOptions":{"values":[{"option":"verified"},{"option":"missing"},{"option":"needs_review"},{"option":"forbidden"}]}}]}}},
+    {"id":"create1","name":"Create Job","type":"n8n-nodes-base.httpRequest","typeVersion":4.4,"position":[240,300],"parameters":{"method":"POST","url":"http://roblox-asset-runner:8000/v1/jobs","authentication":"genericCredentialType","genericAuthType":"httpHeaderAuth","sendBody":true,"contentType":"multipart-form-data","bodyParameters":{"parameters":[{"name":"payload","value":"={{ JSON.stringify({ source_path: $('Asset Formu').item.json['source_filename'], asset_name: $('Asset Formu').item.json['asset_name'], source_platform: $('Asset Formu').item.json['source_platform'], license: { status: $('Asset Formu').item.json['license_status'] }, profile: 'roblox_static_prop' }) }}"}]}},"credentials":{"httpHeaderAuth":{"id":"ep5dmuKzR24FHCAT","name":"Roblox Runner Token"}}},
+    {"id":"wait1","name":"Wait","type":"n8n-nodes-base.wait","typeVersion":1.1,"position":[480,300],"parameters":{"amount":8}},
+    {"id":"poll1","name":"Poll Job","type":"n8n-nodes-base.httpRequest","typeVersion":4.4,"position":[720,300],"parameters":{"method":"GET","url":"=http://roblox-asset-runner:8000/v1/jobs/{{ $('Create Job').item.json['job_id'] }}","authentication":"genericCredentialType","genericAuthType":"httpHeaderAuth"},"credentials":{"httpHeaderAuth":{"id":"ep5dmuKzR24FHCAT","name":"Roblox Runner Token"}}},
+    {"id":"if1","name":"Terminal?","type":"n8n-nodes-base.if","typeVersion":2.2,"position":[960,300],"parameters":{"conditions":{"options":{"caseSensitive":true,"typeValidation":"loose","version":2},"combinator":"and","conditions":[{"id":"c1","leftValue":"={{ ['awaiting_review','failed','quarantined','approved','rejected'].includes($json['status']) }}","rightValue":"","operator":{"type":"boolean","operation":"true","singleValue":true}}]}}},
+    {"id":"done1","name":"Review Ready","type":"n8n-nodes-base.set","typeVersion":3.4,"position":[1200,200],"parameters":{"assignments":{"assignments":[{"id":"a1","name":"job_id","type":"string","value":"={{ $('Create Job').item.json['job_id'] }}"},{"id":"a2","name":"status","type":"string","value":"={{ $json['status'] }}"},{"id":"a3","name":"viewer_url","type":"string","value":"=http://127.0.0.1:8000/v1/jobs/{{ $('Create Job').item.json['job_id'] }}/viewer"},{"id":"a4","name":"blocking_errors","type":"array","value":"={{ $json.validation ? $json.validation.blocking_errors : [] }}"}]}}}
+  ],
+  "connections": {
+    "Asset Formu":{"main":[[{"node":"Create Job","type":"main","index":0}]]},
+    "Create Job":{"main":[[{"node":"Wait","type":"main","index":0}]]},
+    "Wait":{"main":[[{"node":"Poll Job","type":"main","index":0}]]},
+    "Poll Job":{"main":[[{"node":"Terminal?","type":"main","index":0}]]},
+    "Terminal?":{"main":[[{"node":"Review Ready","type":"main","index":0}],[{"node":"Wait","type":"main","index":0}]]}
+  },
+  "settings": {"executionOrder":"v1"}
+}
